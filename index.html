@@ -2691,6 +2691,30 @@
         </div>
 
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-top:10px; border-top:1.8px dashed var(--rule);">
+          <button class="btn btn-err" onclick="handleResetScoresClick(this)">↺ Đặt lại điểm &amp; đáp án</button>
+          <button class="btn btn-primary" onclick="saveSettings()">💾 Lưu cài đặt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL BẢNG ĐIỂM (TORN-PAPER) ==================== -->
+  <div class="modal-backdrop" id="modal-scoreboard" onclick="if(event.target===this) closeModal('modal-scoreboard')">
+    <div class="torn-modal" style="width:min(860px, 95vw);">
+      <div class="modal-header">
+        <span class="modal-title">🏆 Bảng điểm 4 đội (Chỉnh sửa trực tiếp)</span>
+        <button class="btn btn-sm" onclick="closeModal('modal-scoreboard')">Đóng ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-scoreboard-content"></div>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-top:10px; border-top:1.8px dashed var(--rule);">
+          <button class="btn btn-err" onclick="handleResetScoresClick(this)">↺ Đặt lại điểm &amp; đáp án</button>
+          <button class="btn btn-primary" onclick="closeModal('modal-scoreboard')">Xong</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL XEM VIDEO TƯ LIỆU (TORN-PAPER) ==================== -->
   <div class="modal-backdrop" id="modal-video" onclick="if(event.target===this) closeModal('modal-video')">
     <div class="torn-modal" style="width:min(1020px, 96vw); max-height:92vh;">
@@ -2870,7 +2894,8 @@
       dark: false,
       sound: true,
       teams: JSON.parse(JSON.stringify(DEFAULT_TEAMS)),
-      // Điểm từng vòng theo chi tiết để tính tự động, cộng thêm chỉnh tay nếu cần
+
+      // Vòng 1: Trắc nghiệm nhanh
       r1Idx: 0,
       r1Secret: true,
       r1Revealed: Array(5).fill(false),
@@ -2879,12 +2904,14 @@
       r1TimerRunning: false,
       r1TimerHandle: null,
 
+      // Vòng 2: Thám tử văn học
       r2Idx: 0,
       r2Revealed: Array(5).fill(false),
       r2Checks: Array.from({ length: 5 }, () =>
         Array.from({ length: 4 }, () => ({ kl: false, bc: false, lg: false }))
       ),
 
+      // Vòng 3: Hiểu ý đồng đội
       r3Idx: 0,
       r3Mode: 'classic',       // 'classic' (từng lượt PPT) | 'marathon' (đoán tự do x phút)
       r3ClassicSec: 20,        // Thời gian tùy chỉnh mỗi từ ở chế độ 1 (giây)
@@ -2893,32 +2920,40 @@
       r3CustomWords: Array(8).fill(null),
       r3Results: Array.from({ length: 8 }, () => ({ guess: false, link: false, foul: false })),
       r3MarathonTeamIdx: 0,
-      r3MarathonUsed: [],      // Các chỉ số từ đã dùng qua các đội trong chế độ 2
-      r3MarathonCurIdx: 0,     // Chỉ số từ đang hiển thị trong R3_MARATHON_BANK
-      r3MarathonHistory: [[], [], [], []], // Mỗi đội: [{ wordIdx, status: 'correct' | 'skip' }]
+      r3MarathonUsed: [],
+      r3MarathonCurIdx: 0,
+      r3MarathonHistory: [[], [], [], []],
       r3TimerSec: 20,
       r3TimerRunning: false,
       r3TimerHandle: null,
 
+      // Vòng 4: Mật mã Hồn Việt
       r4Idx: 0,
       r4Revealed: [false, false, false],
       r4Scores: Array.from({ length: 3 }, () => [0, 0, 0, 0]),
 
+      // Bức tranh bí mật 4 mảnh
       mysteryRevealed: [false, false, false, false],
       mysteryHighlightIdx: -1,
       mysteryReturnScreen: 'map',
       mysteryCustomImg: null,
 
+      // Video tư liệu
       videoUrl: 'https://www.youtube.com/watch?v=j3HbNxHpOeE',
       videoLocalUrl: null,
       videoLocalName: '',
 
+      // Điểm cộng tay & câu hỏi phụ
       manualBonus: [0, 0, 0, 0],
       tieBonus: [0, 0, 0, 0],
       tieTimerSec: 20,
       tieTimerHandle: null
     };
 
+    /**
+     * Chỉ lưu cài đặt chung (tên GV, tên đội, giao diện, âm thanh, cấu hình V3, video) vào localStorage;
+     * không lưu đáp án, trạng thái đã lật hay điểm số.
+     */
     function saveState() {
       try {
         const snapshot = {
@@ -2927,56 +2962,76 @@
           dark: app.dark,
           sound: app.sound,
           teams: app.teams,
-          r1Revealed: app.r1Revealed,
-          r1Answers: app.r1Answers,
-          r2Revealed: app.r2Revealed,
-          r2Checks: app.r2Checks,
           r3Mode: app.r3Mode,
           r3ClassicSec: app.r3ClassicSec,
           r3MarathonSec: app.r3MarathonSec,
-          r3Results: app.r3Results,
-          r3MarathonHistory: app.r3MarathonHistory,
-          r3MarathonUsed: app.r3MarathonUsed,
-          r4Revealed: app.r4Revealed,
-          r4Scores: app.r4Scores,
-          mysteryRevealed: app.mysteryRevealed,
-          videoUrl: app.videoUrl,
-          manualBonus: app.manualBonus,
-          tieBonus: app.tieBonus
+          videoUrl: app.videoUrl
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       } catch (_) {}
     }
 
+    /**
+     * Đặt lại toàn bộ đáp án, trạng thái đã lật, mảnh tranh và điểm số của cả 4 vòng về mặc định.
+     */
+    function resetSessionAnswers() {
+      app.r1Idx = 0;
+      app.r1Revealed = Array(5).fill(false);
+      app.r1Answers = Array.from({ length: 5 }, () => [null, null, null, null]);
+
+      app.r2Idx = 0;
+      app.r2Revealed = Array(5).fill(false);
+      app.r2Checks = Array.from({ length: 5 }, () =>
+        Array.from({ length: 4 }, () => ({ kl: false, bc: false, lg: false }))
+      );
+
+      app.r3Idx = 0;
+      app.r3BackupUsed = 0;
+      app.r3CustomWords = Array(8).fill(null);
+      app.r3Results = Array.from({ length: 8 }, () => ({ guess: false, link: false, foul: false }));
+      app.r3MarathonTeamIdx = 0;
+      app.r3MarathonUsed = [];
+      app.r3MarathonCurIdx = 0;
+      app.r3MarathonHistory = [[], [], [], []];
+
+      app.r4Idx = 0;
+      app.r4Revealed = [false, false, false];
+      app.r4Scores = Array.from({ length: 3 }, () => [0, 0, 0, 0]);
+
+      app.mysteryRevealed = [false, false, false, false];
+      app.mysteryHighlightIdx = -1;
+      app.manualBonus = [0, 0, 0, 0];
+      app.tieBonus = [0, 0, 0, 0];
+    }
+
+    /**
+     * Khôi phục cài đặt chung từ localStorage khi mở trang, đồng thời xóa sạch toàn bộ đáp án & điểm cũ
+     * (kể cả dữ liệu đáp án đã từng lưu trước đó trong trình duyệt).
+     */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const d = JSON.parse(raw);
-        if (d.teacher) app.teacher = d.teacher;
-        if (d.bgMode) app.bgMode = d.bgMode;
-        if (typeof d.dark === 'boolean') app.dark = d.dark;
-        if (typeof d.sound === 'boolean') app.sound = d.sound;
-        if (Array.isArray(d.teams) && d.teams.length === 4) app.teams = d.teams;
-        if (Array.isArray(d.r1Revealed)) app.r1Revealed = d.r1Revealed;
-        if (Array.isArray(d.r1Answers)) app.r1Answers = d.r1Answers;
-        if (Array.isArray(d.r2Revealed)) app.r2Revealed = d.r2Revealed;
-        if (Array.isArray(d.r2Checks)) app.r2Checks = d.r2Checks;
-        if (d.r3Mode === 'classic' || d.r3Mode === 'marathon') app.r3Mode = d.r3Mode;
-        if (Number(d.r3ClassicSec) >= 5) app.r3ClassicSec = Number(d.r3ClassicSec);
-        if (Number(d.r3MarathonSec) >= 10) app.r3MarathonSec = Number(d.r3MarathonSec);
-        if (Array.isArray(d.r3Results)) app.r3Results = d.r3Results;
-        if (Array.isArray(d.r3MarathonHistory) && d.r3MarathonHistory.length === 4) app.r3MarathonHistory = d.r3MarathonHistory;
-        if (Array.isArray(d.r3MarathonUsed)) app.r3MarathonUsed = d.r3MarathonUsed;
-        if (Array.isArray(d.r4Revealed)) app.r4Revealed = d.r4Revealed;
-        if (Array.isArray(d.r4Scores)) app.r4Scores = d.r4Scores;
-        if (Array.isArray(d.mysteryRevealed) && d.mysteryRevealed.length === 4) app.mysteryRevealed = d.mysteryRevealed;
-        if (typeof d.videoUrl === 'string' && d.videoUrl.trim()) app.videoUrl = d.videoUrl.trim();
-        if (Array.isArray(d.manualBonus)) app.manualBonus = d.manualBonus;
-        if (Array.isArray(d.tieBonus)) app.tieBonus = d.tieBonus;
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.teacher) app.teacher = d.teacher;
+          if (['notebook', 'white', 'dots'].includes(d.bgMode)) app.bgMode = d.bgMode;
+          if (typeof d.dark === 'boolean') app.dark = d.dark;
+          if (typeof d.sound === 'boolean') app.sound = d.sound;
+          if (Array.isArray(d.teams) && d.teams.length === 4) app.teams = d.teams;
+          if (d.r3Mode === 'classic' || d.r3Mode === 'marathon') app.r3Mode = d.r3Mode;
+          if (Number(d.r3ClassicSec) >= 5) app.r3ClassicSec = Number(d.r3ClassicSec);
+          if (Number(d.r3MarathonSec) >= 10) app.r3MarathonSec = Number(d.r3MarathonSec);
+          if (typeof d.videoUrl === 'string' && d.videoUrl.trim()) app.videoUrl = d.videoUrl.trim();
+        }
       } catch (_) {}
+
+      resetSessionAnswers();
+      saveState();
     }
 
+    /**
+     * Tính tổng điểm của một đội dựa trên dữ liệu từng vòng thi và điểm cộng/câu hỏi phụ.
+     */
     function calcTeamScores(teamIdx) {
       let v1 = 0;
       for (let q = 0; q < 5; q++) {
@@ -3047,6 +3102,9 @@
       };
     })();
 
+    /**
+     * Hiệu ứng pháo giấy chúc mừng khi lật đáp án hoặc vinh danh.
+     */
     function launchConfetti() {
       const cvs = document.getElementById('confetti-canvas');
       if (!cvs) return;
@@ -3397,9 +3455,10 @@
 
     function clearR1Answers() {
       app.r1Answers[app.r1Idx] = [null, null, null, null];
-      renderR1TeamsGrid();
+      app.r1Revealed[app.r1Idx] = false;
+      renderR1Question();
       saveState();
-      showToast('🧹 Đã xóa toàn bộ đáp án đã chốt của câu hiện tại.');
+      showToast('🧹 Đã xóa chốt và ẩn lại đáp án của câu hiện tại.');
     }
 
     /* =========================================================================
@@ -4126,7 +4185,7 @@
     }
 
     function pickNextMarathonWordIndex() {
-      let available = [];
+      const available = [];
       for (let i = 0; i < R3_MARATHON_BANK.length; i++) {
         if (!app.r3MarathonUsed.includes(i)) available.push(i);
       }
@@ -4988,38 +5047,24 @@
     function handleResetScoresClick(btn) {
       if (btn.dataset.armed !== '1') {
         btn.dataset.armed = '1';
-        const oldTxt = btn.textContent;
-        btn.dataset.oldTxt = oldTxt;
+        btn.dataset.oldTxt = btn.textContent;
         btn.textContent = '⚠ Bấm lại để xác nhận xóa điểm';
         clearTimeout(resetConfirmTimer);
         resetConfirmTimer = setTimeout(() => {
           btn.dataset.armed = '0';
-          btn.textContent = btn.dataset.oldTxt || '↺ Đặt lại điểm';
+          btn.textContent = btn.dataset.oldTxt || '↺ Đặt lại điểm & đáp án';
         }, 3500);
         return;
       }
       btn.dataset.armed = '0';
-      btn.textContent = btn.dataset.oldTxt || '↺ Đặt lại điểm';
-      app.r1Revealed = Array(5).fill(false);
-      app.r1Answers = Array.from({ length: 5 }, () => [null, null, null, null]);
-      app.r2Revealed = Array(5).fill(false);
-      app.r2Checks = Array.from({ length: 5 }, () => Array.from({ length: 4 }, () => ({ kl: false, bc: false, lg: false })));
-      app.r3Results = Array.from({ length: 8 }, () => ({ guess: false, link: false, foul: false }));
-      app.r3BackupUsed = 0;
-      app.r3CustomWords = Array(8).fill(null);
-      app.r3MarathonHistory = [[], [], [], []];
-      app.r3MarathonUsed = [];
-      app.r4Revealed = [false, false, false];
-      app.r4Scores = Array.from({ length: 3 }, () => [0, 0, 0, 0]);
-      app.mysteryRevealed = [false, false, false, false];
-      app.manualBonus = [0, 0, 0, 0];
-      app.tieBonus = [0, 0, 0, 0];
+      btn.textContent = btn.dataset.oldTxt || '↺ Đặt lại điểm & đáp án';
+      resetSessionAnswers();
       saveState();
       updateMysteryCountBadges();
       closeModal('modal-settings');
       closeModal('modal-scoreboard');
       goScreen(app.screen);
-      showToast('↺ Đã đặt lại toàn bộ điểm số về 0!');
+      showToast('↺ Đã đặt lại toàn bộ điểm số & đáp án về mặc định!');
     }
 
     /* =========================================================================
